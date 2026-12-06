@@ -122,3 +122,16 @@ export async function archiveProductAction(id: string, archived: boolean) {
   });
 }
 
+/** Cards keep their own copies of product details; removing a catalog entry leaves them intact. */
+export async function deleteProductAction(id: string) {
+  return guard(async () => {
+    const ctx = await getCtx();
+    const product = await ctx.db.get("products", id);
+    if (!product) return { ok: false as const, error: "Средство не найдено" };
+    await ctx.db.remove("products", id);
+    await logActivity(ctx, "product.delete", "product", id);
+    revalidatePath("/catalog");
+    return ok();
+  });
+}
+

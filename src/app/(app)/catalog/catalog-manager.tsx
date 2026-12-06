@@ -11,7 +11,7 @@ import { PriceEditor } from "@/components/price-editor";
 import { VoiceInput } from "@/components/voice-input";
 import { formatPrice } from "@/lib/format";
 import { emptyPrice, uid } from "@/lib/schemas/common";
-import { archiveProductAction, saveProductAction, type CatalogProduct } from "./actions";
+import { archiveProductAction, deleteProductAction, saveProductAction, type CatalogProduct } from "./actions";
 
 type Cat = { id: string; name: string };
 const blank = (): CatalogProduct => ({
@@ -116,6 +116,25 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
                   }
                 >
                   {p.archived ? <ArchiveRestore /> : <Archive />}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 text-destructive sm:size-8"
+                  aria-label={`Удалить средство ${[p.brand, p.name].filter(Boolean).join(" ")}`}
+                  disabled={pending}
+                  onClick={() => {
+                    if (!window.confirm(`Удалить «${[p.brand, p.name].filter(Boolean).join(" ")}» из каталога? Это действие нельзя отменить. Средство останется в уже составленных картах.`)) return;
+                    start(async () => {
+                      const result = await deleteProductAction(p.id);
+                      if (!result.ok) return void toast.error(result.error);
+                      toast.success("Средство удалено");
+                      router.refresh();
+                    });
+                  }}
+                >
+                  <Trash2 />
                 </Button>
               </div>
             </li>
