@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Field } from "@/components/fields";
+import { Field, Segmented } from "@/components/fields";
 import { PriceEditor } from "@/components/price-editor";
 import { VoiceInput } from "@/components/voice-input";
 import { formatPrice } from "@/lib/format";
@@ -34,6 +34,7 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
   const [cat, setCat] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<CatalogProduct | null>(null);
+  const [mode, setMode] = useState<"quick" | "full">("quick");
   const [pending, start] = useTransition();
 
   const rows = useMemo(
@@ -71,7 +72,7 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
             </option>
           ))}
         </select>
-        <Button type="button" className="h-11 sm:h-8" onClick={() => setEditing(blank())}>
+        <Button type="button" className="h-11 sm:h-8" onClick={() => { setMode("quick"); setEditing(blank()); }}>
           <Plus /> Добавить средство
         </Button>
       </div>
@@ -97,7 +98,7 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
                 </p>
               </div>
               <div className="flex shrink-0">
-                <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label="Редактировать" onClick={() => setEditing(structuredClone(p))}>
+                <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label="Редактировать" onClick={() => { setMode("full"); setEditing(structuredClone(p)); }}>
                   <Pencil />
                 </Button>
                 <Button
@@ -130,6 +131,10 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
                 <SheetTitle className="font-serif text-lg">{editing.id ? "Редактирование средства" : "Новое средство"}</SheetTitle>
               </SheetHeader>
               <div className="flex-1 space-y-4 p-4">
+                <Segmented value={mode} onChange={setMode} label="Заполнение средства" options={[{ value: "quick", label: "Коротко" }, { value: "full", label: "Подробно" }]} />
+                <p className="text-sm text-muted-foreground">
+                  {mode === "quick" ? "Название, бренд и цена. Подробности можно добавить позже." : "Категория, объёмы и дополнительные сведения о средстве."}
+                </p>
                 <Field label="Название *" htmlFor="pr-name">
                   <Input id="pr-name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="h-11 sm:h-8" />
                 </Field>
@@ -137,7 +142,7 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
                   <Field label="Бренд" htmlFor="pr-brand">
                     <Input id="pr-brand" value={editing.brand} onChange={(e) => setEditing({ ...editing, brand: e.target.value })} className="h-11 sm:h-8" />
                   </Field>
-                  <Field label="Категория" htmlFor="pr-cat">
+                  {mode === "full" && <Field label="Категория" htmlFor="pr-cat">
                     <select id="pr-cat" value={editing.categoryId ?? ""} onChange={(e) => setEditing({ ...editing, categoryId: e.target.value || null })} className="h-11 w-full rounded-md border border-input bg-surface px-2 text-sm sm:h-8">
                       <option value="">Без категории</option>
                       {categories.map((c) => (
@@ -146,8 +151,20 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
                         </option>
                       ))}
                     </select>
-                  </Field>
+                  </Field>}
                 </div>
+                {mode === "quick" && (
+                  <Field label="Цена">
+                    <PriceEditor label="Цена" value={editing.variants[0]?.price ?? emptyPrice()} onChange={(price) => setEditing({
+                      ...editing,
+                      variants: editing.variants.length
+                        ? editing.variants.map((v, i) => i === 0 ? { ...v, price } : v)
+                        : [{ id: uid(), volume: "", price }],
+                    })} />
+                    {editing.variants.length > 1 && <p className="text-xs text-muted-foreground">Остальные объёмы и цены сохранены. Их можно изменить в режиме «Подробно».</p>}
+                  </Field>
+                )}
+                {mode === "full" && <>
                 <div className="space-y-3">
                   <p className="text-[13px] font-medium">Объёмы и цены</p>
                   {editing.variants.map((v, i) => (
@@ -193,8 +210,9 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
                   <input type="checkbox" className="size-4 accent-primary" checked={editing.inStock} onChange={(e) => setEditing({ ...editing, inStock: e.target.checked })} />
                   В наличии
                 </label>
+                </>}
               </div>
-              <SheetFooter className="border-t p-4">
+              <SheetFooter className="sticky bottom-0 border-t bg-popover p-4">
                 <Button type="button" className="h-11 sm:h-8" onClick={save} disabled={pending || editing.name.trim().length < 2}>
                   {pending && <Loader2 className="animate-spin" />} Сохранить
                 </Button>
