@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Ctx } from "@/lib/db/types";
 import { Settings } from "@/lib/schemas/settings";
 
@@ -18,10 +19,11 @@ export async function saveSettings(ctx: Ctx, value: Settings): Promise<Settings>
 }
 
 /** Per-user UI preferences (theme, last open card section) — synced across devices. */
-export async function getUiPrefs(ctx: Ctx): Promise<Record<string, unknown>> {
+// Shared by the layout and editor, but never cached across requests or users.
+export const getUiPrefs = cache(async (ctx: Ctx): Promise<Record<string, unknown>> => {
   const [row] = await ctx.db.select("settings", { where: { key: "ui" }, limit: 1 });
   return (row?.value as Record<string, unknown> | undefined) ?? {};
-}
+});
 
 export async function saveUiPrefs(ctx: Ctx, patch: Record<string, unknown>) {
   const [row] = await ctx.db.select("settings", { where: { key: "ui" }, limit: 1 });

@@ -3,7 +3,6 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getCtx } from "@/lib/db";
 import type { PatientRow } from "@/lib/schemas/patient";
-import type { CardRow } from "@/lib/services/cards";
 import { QuickCard } from "./quick-card";
 
 export const metadata = { title: "Дашборд" };
@@ -28,21 +27,21 @@ const ACTION_LABEL: Record<string, string> = {
 /** Every figure below is computed from real database rows — no placeholders. */
 export default async function Dashboard() {
   const ctx = await getCtx();
-  const [patients, cards, consultations, logs] = await Promise.all([
-    ctx.db.select<PatientRow>("patients"),
-    ctx.db.select<CardRow>("patient_cards"),
-    ctx.db.select<{ patient_id: string }>("consultations"),
-    ctx.db.select<{ action: string }>("activity_logs", { order: { col: "created_at" }, limit: 8 }),
+  const [active, cardCount, draftCount, consultations, logs] = await Promise.all([
+    ctx.db.select<Pick<PatientRow, "full_name">>("patients", { columns: ["full_name"], where: { archived_at: null } }),
+    ctx.db.count("patient_cards"),
+    ctx.db.count("patient_cards", { status: "draft" }),
+    ctx.db.select<{ patient_id: string }>("consultations", { columns: ["patient_id"] }),
+    ctx.db.select<{ action: string }>("activity_logs", { columns: ["action"], order: { col: "created_at" }, limit: 8 }),
   ]);
-  const active = patients.filter((p) => !p.archived_at);
   const perPatient = new Map<string, number>();
   for (const c of consultations) perPatient.set(c.patient_id, (perPatient.get(c.patient_id) ?? 0) + 1);
   const repeat = [...perPatient.values()].filter((n) => n >= 2).length;
 
   const stats = [
     { label: "Пациенты", value: active.length, href: "/patients" },
-    { label: "Карты", value: cards.length, href: "/cards" },
-    { label: "Черновики", value: cards.filter((c) => c.status === "draft").length, href: "/cards?status=draft" },
+    { label: "Карты", value: cardCount, href: "/cards" },
+    { label: "Черновики", value: draftCount, href: "/cards?status=draft" },
     { label: "Повторные консультации", value: repeat, hint: "пациентов с 2+ консультациями" },
   ];
 

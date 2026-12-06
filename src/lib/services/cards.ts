@@ -79,9 +79,11 @@ export async function buildSnapshotRefs(ctx: Ctx, card: CardRow & { id: string }
 
 /** The document context derived from the stored state (also the server side of the approval integrity check). */
 export async function buildDocContext(ctx: Ctx, patientId: string): Promise<DocContext> {
-  const patient = await ctx.db.get<PatientRow>("patients", patientId);
+  const [patient, settings] = await Promise.all([
+    ctx.db.get<PatientRow>("patients", patientId),
+    getSettings(ctx),
+  ]);
   if (!patient) throw new Error("Пациент не найден");
-  const settings = await getSettings(ctx);
   const brandIds: DocContext["brandIds"] = {};
   for (const slot of BRAND_SLOTS) {
     const id = settings.brandImages[slot];

@@ -30,6 +30,8 @@ export type Row = { id: string; owner_id: string; created_at: string; updated_at
 export type Where = Record<string, string | number | boolean | null>;
 
 export interface Query {
+  /** Extra fields to return, alongside Row metadata. Omit to return the full row. */
+  columns?: readonly string[];
   where?: Where;
   /** Case-insensitive substring search over the listed text columns. */
   search?: { cols: string[]; q: string };

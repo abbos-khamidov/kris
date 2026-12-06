@@ -65,6 +65,10 @@ function applyQuery(rows: Row[], q?: Query): Row[] {
     });
   }
   if (q?.limit) out = out.slice(0, q.limit);
+  if (q?.columns) {
+    const columns = [...new Set(["id", "owner_id", "created_at", "updated_at", ...q.columns])];
+    out = out.map((row) => Object.fromEntries(columns.map((key) => [key, row[key]])) as Row);
+  }
   return out;
 }
 

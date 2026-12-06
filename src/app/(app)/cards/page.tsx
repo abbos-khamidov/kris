@@ -14,11 +14,15 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
   const filter = status === "draft" || status === "approved" || status === "archive" ? status : null;
   const ctx = await getCtx();
   const [all, patients] = await Promise.all([
-    ctx.db.select<CardRow>("patient_cards", { order: { col: "updated_at" } }),
-    ctx.db.select<PatientRow>("patients"),
+    ctx.db.select<Pick<CardRow, "patient_id" | "title" | "status" | "version" | "archived_at">>("patient_cards", {
+      columns: ["patient_id", "title", "status", "version", "archived_at"],
+      order: { col: "updated_at" },
+    }),
+    ctx.db.select<Pick<PatientRow, "full_name">>("patients", { columns: ["full_name"] }),
   ]);
   const cards = all.filter((c) => (filter === "archive" ? !!c.archived_at : !c.archived_at && (!filter || c.status === filter)));
-  const name = (id: string) => patients.find((p) => p.id === id)?.full_name ?? "Пациент удалён";
+  const names = new Map(patients.map((p) => [p.id, p.full_name]));
+  const name = (id: string) => names.get(id) ?? "Пациент удалён";
 
   return (
     <div className="animate-fade-in space-y-6">

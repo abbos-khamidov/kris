@@ -16,12 +16,17 @@ export default async function PatientsPage({
   const { q = "", archived } = await searchParams;
   const ctx = await getCtx();
   const showArchived = archived === "1";
-  const all = await ctx.db.select<PatientRow>("patients", {
-    search: { cols: ["full_name", "phone"], q },
-    order: { col: "updated_at" },
-  });
+  const [all, cards] = await Promise.all([
+    ctx.db.select<Pick<PatientRow, "full_name" | "phone" | "birth_date" | "archived_at">>("patients", {
+      columns: ["full_name", "phone", "birth_date", "archived_at"],
+      search: { cols: ["full_name", "phone"], q },
+      order: { col: "updated_at" },
+    }),
+    ctx.db.select<{ patient_id: string }>("patient_cards", { columns: ["patient_id"] }),
+  ]);
   const rows = all.filter((p) => (showArchived ? !!p.archived_at : !p.archived_at));
-  const cards = await ctx.db.select("patient_cards");
+  const cardCounts = new Map<string, number>();
+  for (const card of cards) cardCounts.set(card.patient_id, (cardCounts.get(card.patient_id) ?? 0) + 1);
   const qs = q ? `&q=${encodeURIComponent(q)}` : "";
 
   return (
@@ -61,7 +66,7 @@ export default async function PatientsPage({
         <ul className="stagger divide-y rounded-md border bg-surface">
           {rows.map((p) => {
             const age = ageFromBirthDate(p.birth_date);
-            const count = cards.filter((c) => c.patient_id === p.id).length;
+            const count = cardCounts.get(p.id) ?? 0;
             return (
               <li key={p.id}>
                 <Link href={`/patients/${p.id}`} className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-secondary/60">

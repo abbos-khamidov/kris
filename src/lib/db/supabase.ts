@@ -16,7 +16,10 @@ function fail(error: { message: string } | null): never {
 export function supabaseDb(client: SupabaseClient, ownerId: string): Db {
   return {
     async select(table, q?: Query) {
-      let req = client.from(table).select("*").eq("owner_id", ownerId);
+      const columns = q?.columns
+        ? [...new Set(["id", "owner_id", "created_at", "updated_at", ...q.columns])].join(",")
+        : "*";
+      let req = client.from(table).select(columns).eq("owner_id", ownerId);
       for (const [k, v] of Object.entries(q?.where ?? {})) {
         req = v === null ? req.is(k, null) : req.eq(k, v);
       }
