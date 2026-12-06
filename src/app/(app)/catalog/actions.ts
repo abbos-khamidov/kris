@@ -6,6 +6,7 @@ import { getCtx } from "@/lib/db";
 import { ProductVariantInput } from "./schema";
 import { DEFAULT_CATEGORIES } from "@/lib/templates";
 import { logActivity } from "@/lib/services/activity";
+import { PRESET_CATALOG, productKey } from "./preset";
 
 export interface CatalogProduct {
   id: string;
@@ -132,6 +133,55 @@ export async function deleteProductAction(id: string) {
     await logActivity(ctx, "product.delete", "product", id);
     revalidatePath("/catalog");
     return ok();
+  });
+}
+
+/** Idempotently imports the preset price-list catalog, skipping products that already exist by (brand, name). */
+export async function importPresetCatalogAction() {
+  return guard<{ added: number; skipped: number }>(async () => {
+    const ctx = await getCtx();
+    const cats = await ensureCategories();
+    const catByName = new Map(cats.map((c) => [c.name.trim().toLowerCase(), c.id]));
+
+    const existing = await ctx.db.select<{ brand: string; name: string }>("products", {
+      columns: ["brand", "name"],
+      limit: 2000,
+    });
+    const seen = new Set(existing.map((r) => productKey(r.brand, r.name)));
+
+    let added = 0;
+    let skipped = 0;
+    for (const item of PRESET_CATALOG) {
+      const key = productKey(item.brand, item.name);
+      if (seen.has(key)) {
+        skipped++;
+        continue;
+      }
+      seen.add(key);
+      const categoryId = catByName.get(item.category.toLowerCase()) ?? null;
+      await ctx.db.insert("products", {
+        name: item.name,
+        brand: item.brand,
+        category_id: categoryId,
+        description: "",
+        variants: item.variants.map((v) => ({
+          id: crypto.randomUUID(),
+          volume: v.volume,
+          price: { kind: "fixed", amount: v.amount, max: null, text: "" },
+        })),
+        url: "",
+        restrictions: "",
+        alternatives: [],
+        in_stock: true,
+        image_asset_id: null,
+        archived_at: null,
+      });
+      added++;
+    }
+
+    if (added > 0) await logActivity(ctx, "product.import", "product", `preset:${added}`);
+    revalidatePath("/catalog");
+    return ok({ added, skipped });
   });
 }
 

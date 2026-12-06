@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Download, Loader2, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,9 @@ import { PriceEditor } from "@/components/price-editor";
 import { VoiceInput } from "@/components/voice-input";
 import { formatPrice } from "@/lib/format";
 import { emptyPrice, uid } from "@/lib/schemas/common";
-import { archiveProductAction, deleteProductAction, saveProductAction, type CatalogProduct } from "./actions";
+import { archiveProductAction, deleteProductAction, importPresetCatalogAction, saveProductAction, type CatalogProduct } from "./actions";
+import { extractBrandOptions, filterAndSortProducts, groupProductsByBrand, type CatalogSort } from "./filter";
+import { PRESET_CATALOG, productKey } from "./preset";
 
 type Cat = { id: string; name: string };
 const blank = (): CatalogProduct => ({
@@ -31,20 +33,40 @@ const blank = (): CatalogProduct => ({
 export function CatalogManager({ categories, initial }: { categories: Cat[]; initial: CatalogProduct[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [brand, setBrand] = useState("");
   const [cat, setCat] = useState("");
+  const [sort, setSort] = useState<CatalogSort>("brand");
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<CatalogProduct | null>(null);
   const [mode, setMode] = useState<"quick" | "full">("quick");
   const [pending, start] = useTransition();
 
+  const brandOptions = useMemo(() => extractBrandOptions(initial, showArchived), [initial, showArchived]);
   const rows = useMemo(
-    () =>
-      initial
-        .filter((p) => showArchived || !p.archived)
-        .filter((p) => !cat || p.categoryId === cat)
-        .filter((p) => !q.trim() || `${p.brand} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase())),
-    [initial, q, cat, showArchived],
+    () => filterAndSortProducts(initial, { q, brand, categoryId: cat, includeArchived: showArchived, sort }),
+    [initial, q, brand, cat, showArchived, sort],
   );
+  const groups = useMemo(
+    () => (sort === "brand" && !brand ? groupProductsByBrand(rows) : null),
+    [rows, sort, brand],
+  );
+  const activeTotal = useMemo(
+    () => initial.filter((p) => showArchived || !p.archived).length,
+    [initial, showArchived],
+  );
+  const missingPresetCount = useMemo(() => {
+    const existing = new Set(initial.map((p) => productKey(p.brand, p.name)));
+    return PRESET_CATALOG.filter((p) => !existing.has(productKey(p.brand, p.name))).length;
+  }, [initial]);
+
+  const hasFilters = Boolean(q.trim() || brand || cat || sort !== "brand");
+  const resetFilters = () => {
+    setQ("");
+    setBrand("");
+    setCat("");
+    setSort("brand");
+  };
+
   const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Без категории";
 
   const save = () =>
@@ -57,6 +79,100 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
       router.refresh();
     });
 
+  const importPreset = () =>
+    start(async () => {
+      const res = await importPresetCatalogAction();
+      if (!res.ok) return void toast.error(res.error);
+      toast.success(res.data.added > 0 ? `Добавлено средств: ${res.data.added}` : "Все средства из прайса уже в каталоге");
+      router.refresh();
+    });
+
+  const renderRow = (p: CatalogProduct) => {
+    const prices = p.variants
+      .map((v) => ({ id: v.id, volume: v.volume.trim(), price: formatPrice(v.price) }))
+      .filter((v) => v.volume || v.price);
+
+    return (
+      <li key={p.id} className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${p.archived ? "opacity-60" : ""}`}>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-medium leading-snug">{p.name}</p>
+            {p.brand && (
+              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {p.brand}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="rounded-sm border px-1.5 py-0.5 text-[11px]">{catName(p.categoryId)}</span>
+            {!p.inStock && (
+              <span className="rounded-sm bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                Нет в наличии
+              </span>
+            )}
+            {p.archived && <span className="text-[11px]">В архиве</span>}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {prices.length > 0 ? (
+            <div className="flex flex-col items-end gap-0.5 text-right tabular-nums">
+              {prices.map((v) => (
+                <div key={v.id} className="text-sm font-medium whitespace-nowrap">
+                  {v.volume && <span className="mr-1.5 text-xs font-normal text-muted-foreground">{v.volume}</span>}
+                  <span>{v.price || "—"}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">Цена не указана</span>
+          )}
+
+          <div className="flex shrink-0">
+            <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label="Редактировать" onClick={() => { setMode("full"); setEditing(structuredClone(p)); }}>
+              <Pencil />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 sm:size-8"
+              aria-label={p.archived ? "Вернуть из архива" : "В архив"}
+              onClick={() =>
+                start(async () => {
+                  const r = await archiveProductAction(p.id, !p.archived);
+                  if (!r.ok) return void toast.error(r.error);
+                  router.refresh();
+                })
+              }
+            >
+              {p.archived ? <ArchiveRestore /> : <Archive />}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 text-destructive sm:size-8"
+              aria-label={`Удалить средство ${[p.brand, p.name].filter(Boolean).join(" ")}`}
+              disabled={pending}
+              onClick={() => {
+                if (!window.confirm(`Удалить «${[p.brand, p.name].filter(Boolean).join(" ")}» из каталога? Это действие нельзя отменить. Средство останется в уже составленных картах.`)) return;
+                start(async () => {
+                  const result = await deleteProductAction(p.id);
+                  if (!result.ok) return void toast.error(result.error);
+                  toast.success("Средство удалено");
+                  router.refresh();
+                });
+              }}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        </div>
+      </li>
+    );
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -64,6 +180,14 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по названию или бренду" aria-label="Поиск" className="h-11 pl-9 sm:h-8" />
         </div>
+        <select aria-label="Бренд" value={brand} onChange={(e) => setBrand(e.target.value)} className="h-11 rounded-md border border-input bg-surface px-2 text-sm sm:h-8">
+          <option value="">Все бренды</option>
+          {brandOptions.map((b) => (
+            <option key={b.value} value={b.value}>
+              {b.label} ({b.count})
+            </option>
+          ))}
+        </select>
         <select aria-label="Категория" value={cat} onChange={(e) => setCat(e.target.value)} className="h-11 rounded-md border border-input bg-surface px-2 text-sm sm:h-8">
           <option value="">Все категории</option>
           {categories.map((c) => (
@@ -72,74 +196,82 @@ export function CatalogManager({ categories, initial }: { categories: Cat[]; ini
             </option>
           ))}
         </select>
+        <select aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value as CatalogSort)} className="h-11 rounded-md border border-input bg-surface px-2 text-sm sm:h-8">
+          <option value="brand">По бренду</option>
+          <option value="name">По названию А–Я</option>
+          <option value="price-asc">Сначала дешевле</option>
+          <option value="price-desc">Сначала дороже</option>
+        </select>
+        {missingPresetCount > 0 && (
+          <Button type="button" variant="outline" className="h-11 sm:h-8" disabled={pending} onClick={importPreset}>
+            {pending ? <Loader2 className="animate-spin" /> : <Download />} Загрузить прайс (+{missingPresetCount})
+          </Button>
+        )}
         <Button type="button" className="h-11 sm:h-8" onClick={() => { setMode("quick"); setEditing(blank()); }}>
           <Plus /> Добавить средство
         </Button>
       </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground sm:min-h-0">
-        <input type="checkbox" className="size-4 accent-primary" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-        Показывать архив
-      </label>
+
+      {brandOptions.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Быстрый фильтр по брендам">
+          <button
+            type="button"
+            onClick={() => setBrand("")}
+            className={`rounded-full border px-3 py-1 text-xs transition-colors ${!brand ? "border-primary bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground"}`}
+          >
+            Все ({activeTotal})
+          </button>
+          {brandOptions.map((b) => {
+            const active = brand === b.value;
+            return (
+              <button
+                key={b.value}
+                type="button"
+                onClick={() => setBrand(active ? "" : b.value)}
+                className={`rounded-full border px-3 py-1 text-xs transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground"}`}
+              >
+                {b.label} ({b.count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-4">
+          <span>
+            Показано <strong className="font-medium text-foreground">{rows.length}</strong> из {activeTotal}
+          </span>
+          {hasFilters && (
+            <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+              <RotateCcw className="size-3" /> Сбросить фильтры
+            </button>
+          )}
+        </div>
+        <label className="flex min-h-11 items-center gap-2 sm:min-h-0">
+          <input type="checkbox" className="size-4 accent-primary" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          Показывать архив
+        </label>
+      </div>
 
       {rows.length === 0 ? (
         <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-          {initial.length === 0 ? "Каталог пуст. Добавьте первое средство." : "Ничего не найдено."}
+          {initial.length === 0 ? "Каталог пуст. Добавьте первое средство или загрузите прайс." : "Ничего не найдено."}
         </p>
-      ) : (
-        <ul className="divide-y rounded-md border bg-surface">
-          {rows.map((p) => (
-            <li key={p.id} className={`flex items-start justify-between gap-3 px-4 py-3 ${p.archived ? "opacity-60" : ""}`}>
-              <div className="min-w-0">
-                <p className="font-medium">{[p.brand, p.name].filter(Boolean).join(" ")}</p>
-                <p className="text-xs text-muted-foreground">
-                  {catName(p.categoryId)}
-                  {p.variants.length > 0 && " · " + p.variants.map((v) => [v.volume, formatPrice(v.price)].filter(Boolean).join(" — ")).filter(Boolean).join(" / ")}
-                  {!p.inStock && " · нет в наличии"}
-                </p>
-              </div>
-              <div className="flex shrink-0">
-                <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-8" aria-label="Редактировать" onClick={() => { setMode("full"); setEditing(structuredClone(p)); }}>
-                  <Pencil />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-11 sm:size-8"
-                  aria-label={p.archived ? "Вернуть из архива" : "В архив"}
-                  onClick={() =>
-                    start(async () => {
-                      const r = await archiveProductAction(p.id, !p.archived);
-                      if (!r.ok) return void toast.error(r.error);
-                      router.refresh();
-                    })
-                  }
-                >
-                  {p.archived ? <ArchiveRestore /> : <Archive />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-11 text-destructive sm:size-8"
-                  aria-label={`Удалить средство ${[p.brand, p.name].filter(Boolean).join(" ")}`}
-                  disabled={pending}
-                  onClick={() => {
-                    if (!window.confirm(`Удалить «${[p.brand, p.name].filter(Boolean).join(" ")}» из каталога? Это действие нельзя отменить. Средство останется в уже составленных картах.`)) return;
-                    start(async () => {
-                      const result = await deleteProductAction(p.id);
-                      if (!result.ok) return void toast.error(result.error);
-                      toast.success("Средство удалено");
-                      router.refresh();
-                    });
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            </li>
+      ) : groups ? (
+        <div className="space-y-4">
+          {groups.map((g) => (
+            <section key={g.key} className="overflow-hidden rounded-md border bg-surface">
+              <header className="flex items-center justify-between border-b bg-muted/40 px-4 py-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</h2>
+                <span className="text-xs tabular-nums text-muted-foreground">{g.items.length}</span>
+              </header>
+              <ul className="divide-y">{g.items.map(renderRow)}</ul>
+            </section>
           ))}
-        </ul>
+        </div>
+      ) : (
+        <ul className="divide-y rounded-md border bg-surface">{rows.map(renderRow)}</ul>
       )}
 
       <Sheet open={!!editing} onOpenChange={(o) => !o && !pending && setEditing(null)}>
