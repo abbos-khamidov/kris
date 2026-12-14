@@ -196,3 +196,18 @@ export function cardFromParsed(parsed: Pick<ParsedCard, "patient" | "sections" |
   for (const list of [d.skin.blocks, d.care.morning, d.care.evening, d.actives.blocks, d.nutrition.main, d.nutrition.extra, d.vitamins.supplements, d.vitamins.tests, d.conclusion.blocks]) list.splice(120);
   return CardData.parse(d);
 }
+
+/** Patient name from a file name like «Копия_Копия_Карта_Олеся_Носова-2 (2).pdf» -> «Олеся Носова». */
+export function nameFromFileName(file: string): string {
+  return file
+    .replace(/\.pdf$/gi, "")
+    .replace(/\.pdf$/gi, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\(\d+\)/g, " ")
+    .replace(/(?<!\p{L})(копия|карта|пациента?)(?!\p{L})/giu, " ")
+    .replace(/[-\s]+\d+\s*$/u, "")
+    .replace(/\s+\d+(?=\s|$)/gu, " ")
+    .replace(/^[\s\-–.,:]+|[\s\-–.,:]+$/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}

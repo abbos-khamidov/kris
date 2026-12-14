@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFromParsed, personalFromLines } from "../src/lib/import/to-card";
+import { cardFromParsed, nameFromFileName, personalFromLines } from "../src/lib/import/to-card";
 import { emptyCardData } from "../src/lib/schemas/card";
 
 // Fictional data only.
@@ -48,4 +48,14 @@ describe("import → editable card", () => {
     expect(p.custom).toEqual([expect.objectContaining({ label: "Рост", value: "170" })]);
     expect(p.thyroidState).toBe("unspecified");
   });
+});
+
+describe("patient name from a file name", () => {
+  it.each([
+    ["Копия_Копия_Карта_Вымышленная_Тестова-2 (2).pdf", "Вымышленная Тестова"],
+    ["Копия карта Вымышленная Носова.pdf", "Вымышленная Носова"],
+    ["Копия Копия Карта_ Вымышленная-3.pdf", "Вымышленная"],
+    ["Карта_кристина.pdf", "кристина"],
+    ["Копия_Копия_Копия_Карта_Вымышленная_Тестова_2.pdf", "Вымышленная Тестова"],
+  ])("%s -> %s", (file, name) => expect(nameFromFileName(file)).toBe(name));
 });

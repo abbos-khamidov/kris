@@ -10,7 +10,7 @@ import { mkBlock } from "@/lib/schemas/card";
 import { logActivity } from "@/lib/services/activity";
 import { getSettings } from "@/lib/services/settings";
 import { newCardData } from "@/lib/card/build";
-import { cardFromParsed } from "@/lib/import/to-card";
+import { cardFromParsed, nameFromFileName } from "@/lib/import/to-card";
 import type { ParsedCard } from "@/lib/import/parse";
 
 /**
@@ -335,7 +335,7 @@ async function cardFromImport(ctx: Awaited<ReturnType<typeof getCtx>>, importId:
 
   const patientData = { fullName: imp.patient_data?.fullName ?? "", lines: imp.patient_data?.lines ?? [] };
   const parsed = draft.parsed ?? (await draftFromCandidates(ctx, importId, patientData));
-  const fullName = (patientData.fullName.trim() || imp.file_name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim() || "Пациент из импорта").slice(0, 160);
+  const fullName = (patientData.fullName.trim() || nameFromFileName(imp.file_name) || "Пациент из импорта").slice(0, 160);
 
   // Same name already in the patient list: the card goes to that patient instead of a duplicate.
   const key = normalizeKey(fullName);
