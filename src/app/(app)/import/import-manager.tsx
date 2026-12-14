@@ -1,8 +1,8 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileUp, Loader2, ShieldAlert } from "lucide-react";
+import { FileText, FileUp, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { sha256Hex } from "@/lib/card/hash";
@@ -10,7 +10,7 @@ import { formatDateRu } from "@/lib/format";
 import { extractPages } from "@/lib/import/extract";
 import { parseCard } from "@/lib/import/parse";
 import { cn } from "@/lib/utils";
-import { saveImportAction, type ImportSummary } from "./actions";
+import { createCardsFromAllImportsAction, saveImportAction, type ImportSummary } from "./actions";
 
 const MAX_BYTES = 30 * 1024 * 1024;
 
@@ -21,6 +21,18 @@ export function ImportManager({ initial }: { initial: ImportSummary[] }) {
   const [over, setOver] = useState(false);
   const [log, setLog] = useState<{ name: string; state: "work" | "ok" | "dup" | "err"; msg: string }[]>([]);
   const busy = log.some((l) => l.state === "work");
+  const [bulk, startBulk] = useTransition();
+  const withoutCard = initial.filter((i) => !i.cardId).length;
+  const openAll = () =>
+    startBulk(async () => {
+      const res = await createCardsFromAllImportsAction();
+      if (!res.ok) return void toast.error(res.error);
+      const r = res.data;
+      toast.success(`Создано карт: ${r.created}. Они в разделе «Пациенты» → пациент → «Карты пациента».`);
+      if (r.partial) toast.warning(`${r.partial} из них собраны частично (старые импорты). Загрузите эти PDF ещё раз — данные дополнятся.`);
+      if (r.failed) toast.error(`Не удалось: ${r.failed}`);
+      router.refresh();
+    });
 
   const setState = (name: string, state: "work" | "ok" | "dup" | "err", msg: string) =>
     setLog((l) => l.map((x) => (x.name === name ? { ...x, state, msg } : x)));
@@ -43,7 +55,7 @@ export function ImportManager({ initial }: { initial: ImportSummary[] }) {
         void task.destroy();
         const res = await saveImportAction({ fileName: f.name, sourceHash: hash, parsed });
         if (!res.ok) throw new Error(res.error);
-        if (res.data.duplicate) setState(f.name, "dup", "Уже импортирован");
+        if (res.data.duplicate) setState(f.name, "dup", "Уже импортирован, данные обновлены");
         else setState(f.name, "ok", `Найдено: ${res.data.candidates}${res.data.merged ? `, повторов объединено: ${res.data.merged}` : ""}${parsed.unrecognised.length ? `, не распознано страниц: ${parsed.unrecognised.length}` : ""}`);
       } catch (e) {
         setState(f.name, "err", e instanceof Error ? e.message : "Не удалось разобрать файл");
@@ -113,7 +125,15 @@ export function ImportManager({ initial }: { initial: ImportSummary[] }) {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg">Импортированные карты</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg">Импортированные карты</h2>
+          {withoutCard > 0 && (
+            <Button type="button" variant="outline" className="h-11 sm:h-8" disabled={bulk} onClick={openAll}>
+              {bulk ? <Loader2 className="animate-spin" /> : <FileText />} Создать карты пациентов для всех ({withoutCard})
+            </Button>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">Откройте импорт и нажмите «Открыть как карту пациента» — появится пациент с редактируемой картой. Потом её можно найти в «Пациенты» по ФИО.</p>
         {initial.length === 0 ? (
           <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">Импортов пока нет.</p>
         ) : (
@@ -130,6 +150,7 @@ export function ImportManager({ initial }: { initial: ImportSummary[] }) {
                   <div className="shrink-0 text-right text-xs">
                     <p className={i.pending > 0 ? "text-amber-800" : "text-green-800"}>{i.pending > 0 ? `Ждёт проверки: ${i.pending}` : "Проверено"}</p>
                     <p className="text-muted-foreground">всего {i.candidates}</p>
+                    {i.cardId && <p className="text-primary">карта пациента создана</p>}
                   </div>
                 </Link>
               </li>

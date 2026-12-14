@@ -57,6 +57,25 @@ test("import: parse a PDF in the browser, review candidates, add only what is ti
   const catalog = await page.goto("/catalog");
   expect(catalog?.status()).toBe(200);
 
+  // the imported PDF opens as an editable card of a patient, found later by name search
+  await page.goto("/import");
+  await page.getByRole("link", { name: /sample-short-frame\.pdf/ }).click();
+  await ready(page);
+  await page.getByRole("button", { name: "Открыть как карту пациента" }).click();
+  await expect(page).toHaveURL(/\/cards\/[0-9a-f-]+$/, { timeout: 30_000 });
+  const cardUrl = page.url();
+  await page.goto("/patients?q=Вымышленная");
+  await page.getByRole("link", { name: /Вымышленная/ }).first().click();
+  await expect(page).toHaveURL(/\/patients\/[0-9a-f-]+/);
+  await page.goto(page.url().split("?")[0] + "?tab=cards");
+  await expect(page.locator(`a[href="${new URL(cardUrl).pathname}"]`).first()).toBeVisible();
+  // opening again does not create a second card
+  await page.goto("/import");
+  await page.getByRole("link", { name: /sample-short-frame\.pdf/ }).click();
+  await ready(page);
+  await page.getByRole("button", { name: "Открыть карту" }).click();
+  await expect(page).toHaveURL(cardUrl, { timeout: 30_000 });
+
   // deleting the import removes the source patient's personal data
   await page.goto("/import");
   await page.getByRole("link", { name: /sample-short-frame\.pdf/ }).click();

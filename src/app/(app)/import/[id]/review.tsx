@@ -2,14 +2,14 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2 } from "lucide-react";
+import { FileText, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { TEMPLATE_KINDS, TEMPLATE_LABEL, type TemplateKind } from "@/lib/templates";
 import { formatDateRu } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { decideCandidatesAction, deleteImportAction, type CandidateItem, getImportAction } from "../actions";
+import { createCardFromImportAction, decideCandidatesAction, deleteImportAction, type CandidateItem, getImportAction } from "../actions";
 
 type Data = Extract<Awaited<ReturnType<typeof getImportAction>>, { ok: true }>["data"];
 
@@ -43,6 +43,16 @@ export function ReviewImport({ id, data }: { id: string; data: Data }) {
 
   const chosen = open.filter((c) => picked[c.id]);
 
+  const openCard = () =>
+    start(async () => {
+      const res = await createCardFromImportAction(id);
+      if (!res.ok) return void toast.error(res.error);
+      const r = res.data;
+      if (r.created) toast.success(r.existingPatient ? "Карта добавлена к пациенту с тем же ФИО" : "Пациент и карта созданы — можно редактировать");
+      if (r.partial) toast.warning("Этот импорт сделан до обновления: карта собрана частично. Загрузите этот же PDF ещё раз в «Импорт карт» — данные дополнятся.");
+      router.push(`/cards/${r.cardId}`);
+    });
+
   const submit = () =>
     start(async () => {
       const res = await decideCandidatesAction(id, {
@@ -67,6 +77,15 @@ export function ReviewImport({ id, data }: { id: string; data: Data }) {
             Импорт от {formatDateRu(data.summary.importedAt)} · {data.summary.pages} стр. · проверено {done} из {data.candidates.length}
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Button type="button" className="h-11 sm:h-8" disabled={pending} onClick={openCard}>
+          {pending ? <Loader2 className="animate-spin" /> : <FileText />} {data.summary.cardId ? "Открыть карту" : "Открыть как карту пациента"}
+        </Button>
+        {data.summary.patientId && (
+          <Button type="button" variant="outline" className="h-11 sm:h-8" nativeButton={false} render={<Link href={`/patients/${data.summary.patientId}?tab=cards`} />}>
+            Пациент
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -76,14 +95,20 @@ export function ReviewImport({ id, data }: { id: string; data: Data }) {
             start(async () => {
               const r = await deleteImportAction(id);
               if (!r.ok) return void toast.error(r.error);
-              toast.success("Импорт и данные пациента из карты удалены");
+              toast.success(data.summary.cardId ? "Импорт удалён. Пациент и карта остались в разделе «Пациенты»" : "Импорт и данные пациента из карты удалены");
               router.push("/import");
             })
           }
         >
           <Trash2 /> Удалить импорт
         </Button>
+        </div>
       </div>
+      {!data.summary.complete && !data.summary.cardId && (
+        <p className="rounded-md border border-amber-600/30 bg-amber-50 p-3 text-sm text-amber-950">
+          Этот импорт сделан до обновления, поэтому полный текст карты не сохранён. Чтобы перенести карту целиком, загрузите этот же PDF ещё раз на странице «Импорт карт», затем нажмите «Открыть как карту пациента».
+        </p>
+      )}
 
       <div className="rounded-md border bg-surface p-4 text-sm">
         <p className="text-muted-foreground">
