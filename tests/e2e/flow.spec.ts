@@ -41,8 +41,8 @@ test("login rejects wrong password and registration is closed", async ({ page, c
   await context.clearCookies();
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Войти" })).toBeVisible();
-  await page.getByLabel("Email").fill("owner@example.test");
+  await page.getByLabel("Логин").fill("owner@example.test");
   await page.getByLabel("Пароль").fill("wrong-password-1");
   await page.getByRole("button", { name: "Войти" }).click();
-  await expect(page.getByText("Неверный email или пароль")).toBeVisible();
+  await expect(page.getByText("Неверный логин или пароль")).toBeVisible();
 });

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, List, Mic, MoreHorizontal, Plus, Trash2, Type } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Proofread } from "@/components/proofread";
@@ -32,9 +32,15 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
 
 export function BlockEditor({ blocks, onChange, label, templateKind, onPickImage }: BlockEditorProps) {
   const set = (index: number, patch: Partial<Block>) => onChange(blocks.map((block, i) => i === index ? { ...block, ...patch } : block));
-  const add = (type: BlockType) => onChange([...blocks, mkBlock(type)]);
+  // The block added last gets the caret (and the microphone, for «Надиктовать»): one tap to start writing.
+  const [fresh, setFresh] = useState<{ id: string; mic: boolean } | null>(null);
+  const add = (type: BlockType, mic = false) => {
+    const block = mkBlock(type);
+    setFresh({ id: block.id, mic });
+    onChange([...blocks, block]);
+  };
   return <div className="space-y-3" role="group" aria-label={label}>
-    {blocks.length === 0 && <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">Пока пусто. Добавьте блок, продиктуйте текст или возьмите из библиотеки.</p>}
+    {blocks.length === 0 && <p className="rounded-md border border-dashed p-3 text-center text-sm text-muted-foreground">Пока пусто. Надиктуйте, напишите текст или возьмите из библиотеки.</p>}
     {blocks.map((block, index) => <div key={block.id} className="rounded-md border bg-surface">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5"><span className="text-xs font-medium text-muted-foreground">{BLOCK_LABEL[block.type]}</span><div className="flex items-center">
         <IconBtn label="Выше" onClick={() => onChange(move(blocks, index, index - 1))} disabled={index === 0}><ArrowUp /></IconBtn>
@@ -42,9 +48,13 @@ export function BlockEditor({ blocks, onChange, label, templateKind, onPickImage
         <IconBtn label="Дублировать" onClick={() => { const copy = structuredClone(block); copy.id = uid(); const next = [...blocks]; next.splice(index + 1, 0, copy); onChange(next); }}><Copy /></IconBtn>
         <IconBtn label="Удалить блок" onClick={() => onChange(blocks.filter((_, i) => i !== index))} danger><Trash2 /></IconBtn>
       </div></div>
-      <div className="p-3"><BlockBody block={block} label={`${label}, блок ${index + 1}`} onChange={(patch) => set(index, patch)} onPickImage={onPickImage} /></div>
+      <div className="p-3"><BlockBody block={block} label={`${label}, блок ${index + 1}`} onChange={(patch) => set(index, patch)} onPickImage={onPickImage} autoFocus={fresh?.id === block.id} autoMic={fresh?.id === block.id && fresh.mic} /></div>
     </div>)}
-    <div className="flex flex-wrap gap-2"><DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="outline" className="h-11 sm:h-8" />}><Plus /> Добавить блок</DropdownMenuTrigger><DropdownMenuContent align="start">{BLOCK_TYPES.map((type) => <DropdownMenuItem key={type} onClick={() => add(type)} className="min-h-10">{BLOCK_LABEL[type]}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      <Button type="button" className="h-12 sm:h-8" onClick={() => add("p", true)} aria-label="Надиктовать новый абзац"><Mic /> Надиктовать</Button>
+      <Button type="button" variant="outline" className="h-12 sm:h-8" onClick={() => add("p")}><Type /> Написать текст</Button>
+      <Button type="button" variant="outline" className="h-12 sm:h-8" onClick={() => add("ul")}><List /> Список</Button>
+      <DropdownMenu><DropdownMenuTrigger render={<Button type="button" variant="outline" className="h-12 sm:h-8" />}><MoreHorizontal /> Другой блок</DropdownMenuTrigger><DropdownMenuContent align="start">{BLOCK_TYPES.map((type) => <DropdownMenuItem key={type} onClick={() => add(type)} className="min-h-11">{BLOCK_LABEL[type]}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
       {templateKind && <TemplateBar kind={templateKind} canSave={blocks.length > 0} getBody={() => blocks} onInsert={(body, mode: InsertMode = "append") => {
         const parsed = z.array(Block).safeParse(body);
         if (!parsed.success) return void toast.error("Материал не подходит к этому разделу");
@@ -60,23 +70,23 @@ function IconBtn({ label, onClick, disabled, danger, children }: { label: string
   return <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className={cn("grid size-11 place-items-center rounded text-muted-foreground transition-colors enabled:hover:bg-secondary disabled:opacity-30 sm:size-8 [&_svg]:size-4", danger && "enabled:hover:text-destructive")}>{children}</button>;
 }
 
-function BlockBody({ block, label, onChange, onPickImage }: { block: Block; label: string; onChange: (patch: Partial<Block>) => void; onPickImage?: BlockEditorProps["onPickImage"] }) {
+function BlockBody({ block, label, onChange, onPickImage, autoFocus, autoMic }: { block: Block; label: string; onChange: (patch: Partial<Block>) => void; onPickImage?: BlockEditorProps["onPickImage"]; autoFocus?: boolean; autoMic?: boolean }) {
   switch (block.type) {
-    case "h": return <VoiceInput multiline={false} value={block.text} onChange={(text) => onChange({ text })} placeholder="Заголовок" aria-label={label} />;
-    case "p": return <VoiceInput format value={block.text} onChange={(text) => onChange({ text })} rows={4} placeholder="Текст" aria-label={label} />;
+    case "h": return <VoiceInput multiline={false} value={block.text} onChange={(text) => onChange({ text })} placeholder="Заголовок" aria-label={label} autoFocus={autoFocus} />;
+    case "p": return <VoiceInput format value={block.text} onChange={(text) => onChange({ text })} rows={4} placeholder={autoMic ? "Говорите — текст появится здесь" : "Текст"} aria-label={label} autoFocus={autoFocus} autoMic={autoMic} />;
     case "note":
     case "custom": return <div className="space-y-2"><Input value={block.title} onChange={(event) => onChange({ title: event.target.value })} placeholder={block.type === "note" ? "Заголовок примечания (необязательно)" : "Название блока"} aria-label={`${label}: заголовок`} className="h-11 sm:h-8" /><Proofread value={block.title} onChange={(title) => onChange({ title })} /><VoiceInput format value={block.text} onChange={(text) => onChange({ text })} rows={4} placeholder={block.type === "note" ? "Текст примечания" : "Содержимое"} aria-label={label} /></div>;
     case "ul":
-    case "ol": return <ListBody block={block} label={label} onChange={onChange} />;
+    case "ol": return <ListBody block={block} label={label} onChange={onChange} autoFocus={autoFocus} />;
     case "table": return <TableBody block={block} label={label} onChange={onChange} />;
     case "img": return <div className="space-y-2"><div className="flex items-center gap-3 text-sm"><span className={cn(block.assetId ? "text-foreground" : "text-muted-foreground")}>{block.assetId ? "Изображение выбрано" : "Изображение не выбрано"}</span>{onPickImage && <Button type="button" variant="outline" size="sm" className="h-11 sm:h-7" onClick={() => onPickImage((assetId) => onChange({ assetId }))}>{block.assetId ? "Заменить" : "Выбрать"}</Button>}</div><Input value={block.caption} onChange={(event) => onChange({ caption: event.target.value })} placeholder="Подпись (необязательно)" aria-label={`${label}: подпись`} className="h-11 sm:h-8" /><Proofread value={block.caption} onChange={(caption) => onChange({ caption })} /></div>;
   }
 }
 
-function ListBody({ block, label, onChange }: { block: Block; label: string; onChange: (patch: Partial<Block>) => void }) {
+function ListBody({ block, label, onChange, autoFocus }: { block: Block; label: string; onChange: (patch: Partial<Block>) => void; autoFocus?: boolean }) {
   const items = block.items.length ? block.items : [""];
   const setItem = (index: number, value: string) => onChange({ items: items.map((item, i) => i === index ? value : item) });
-  return <ol className="space-y-2">{items.map((item, index) => <li key={index} className="flex items-start gap-2"><span className="mt-2.5 w-6 shrink-0 text-right text-sm text-muted-foreground">{block.type === "ol" ? `${index + 1}.` : "•"}</span><div className="min-w-0 flex-1"><VoiceInput format multiline={false} value={item} onChange={(value) => setItem(index, value)} placeholder={`Пункт ${index + 1}`} aria-label={`${label}: пункт ${index + 1}`} /></div><IconBtn label="Удалить пункт" danger onClick={() => onChange({ items: items.filter((_, i) => i !== index) })} disabled={items.length === 1}><Trash2 /></IconBtn></li>)}<li><Button type="button" variant="ghost" size="sm" className="h-11 sm:h-7" onClick={() => onChange({ items: [...items, ""] })}><Plus /> Пункт</Button></li></ol>;
+  return <ol className="space-y-2">{items.map((item, index) => <li key={index} className="flex items-start gap-2"><span className="mt-2.5 w-6 shrink-0 text-right text-sm text-muted-foreground">{block.type === "ol" ? `${index + 1}.` : "•"}</span><div className="min-w-0 flex-1"><VoiceInput format multiline={false} value={item} onChange={(value) => setItem(index, value)} placeholder={`Пункт ${index + 1}`} aria-label={`${label}: пункт ${index + 1}`} autoFocus={autoFocus && index === 0} /></div><IconBtn label="Удалить пункт" danger onClick={() => onChange({ items: items.filter((_, i) => i !== index) })} disabled={items.length === 1}><Trash2 /></IconBtn></li>)}<li><Button type="button" variant="ghost" size="sm" className="h-11 sm:h-7" onClick={() => onChange({ items: [...items, ""] })}><Plus /> Пункт</Button></li></ol>;
 }
 
 function TableBody({ block, label, onChange }: { block: Block; label: string; onChange: (patch: Partial<Block>) => void }) {

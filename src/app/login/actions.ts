@@ -49,10 +49,10 @@ export async function loginAction(_: AuthState, form: FormData): Promise<AuthSta
   if (supabase) {
     const supabase = await createSupabaseServer();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: "Неверный email или пароль" };
+    if (error) return { error: "Неверный логин или пароль" };
   } else {
     const user = await checkLocalCredentials(email, password);
-    if (!user) return { error: "Неверный email или пароль" };
+    if (!user) return { error: "Неверный логин или пароль" };
     await startLocalSession(user);
   }
   redirect("/");

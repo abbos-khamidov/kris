@@ -36,8 +36,7 @@ test("preview redraws after an edit, and zooming repeatedly causes no errors", a
   await expect.poll(() => picture(page, 3), { timeout: 30_000 }).not.toBe("");
   const before = await picture(page, 3);
 
-  await page.getByRole("button", { name: "Добавить блок" }).click();
-  await page.getByRole("menuitem", { name: "Абзац" }).click();
+  await page.getByRole("button", { name: "Написать текст" }).first().click();
   await page.getByLabel(/Состояние кожи, блок 1/).fill("Кожа сухая, есть шелушение.");
   await expect.poll(async () => (await picture(page, 3)) !== before, { timeout: 30_000 }).toBe(true);
   await expect(page.getByLabel("Страница 11", { exact: true })).toHaveCount(0); // same page count as before

@@ -329,11 +329,7 @@ export function CardEditor({
   const smartVoice = section !== "cover" && section !== "personal";
   const sectionBody = (
     <SmartVoiceProvider enabled={smartVoice} terms={card.products.items.map(productLine).filter(Boolean)}>
-      {smartVoice && section !== "review" && (
-        <p className="rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground/80">
-          Нажмите микрофон в любом поле и говорите: текст сразу появится в поле, ошибки исправятся. Можно говорить «запятая», «двоеточие», «новая строка».
-        </p>
-      )}
+      {smartVoice && section !== "review" && <VoiceHint />}
       <ProofreadProvider enabled={section !== "cover"}>{body}</ProofreadProvider>
     </SmartVoiceProvider>
   );
@@ -618,6 +614,40 @@ function ReviewPanel({
         Утвердить карту{versions > 0 ? ` (версия ${versions + 1})` : ""}
       </Button>
       {errors.length > 0 && <p className="text-xs text-destructive">Исправьте ошибки, чтобы утвердить карту.</p>}
+    </div>
+  );
+}
+
+const HINT_KEY = "kris.ui.voiceHintSeen";
+
+/** Shown until the specialist closes it once (a UI preference, not medical data). */
+function VoiceHint() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    try {
+      setShow(localStorage.getItem(HINT_KEY) !== "1");
+    } catch {
+      setShow(true);
+    }
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="flex items-start gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground/80">
+      <p className="flex-1">Нажмите «Надиктовать» или микрофон в поле и говорите: текст сразу появится, ошибки исправятся. Можно говорить «запятая», «двоеточие», «новая строка».</p>
+      <button
+        type="button"
+        className="-my-1 min-h-11 shrink-0 px-2 font-medium text-primary sm:min-h-0"
+        onClick={() => {
+          try {
+            localStorage.setItem(HINT_KEY, "1");
+          } catch {
+            /* private mode */
+          }
+          setShow(false);
+        }}
+      >
+        Понятно
+      </button>
     </div>
   );
 }

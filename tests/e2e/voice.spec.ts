@@ -90,10 +90,9 @@ test("card sections: speech is written at once and corrected in place; doses pro
   const nav = page.getByRole("navigation", { name: "Разделы карты" });
 
   await nav.getByRole("button", { name: /Состояние кожи/ }).click();
-  await page.getByRole("button", { name: "Добавить блок" }).click();
-  await page.getByRole("menuitem", { name: "Абзац" }).click();
+  await page.getByRole("button", { name: "Написать текст" }).first().click();
   const field = page.getByLabel(/Состояние кожи, блок 1/);
-  await page.getByRole("button", { name: "Надиктовать" }).click();
+  await page.getByRole("button", { name: "Надиктовать", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Claude"); // the specialist is told the text leaves the app
   await dialog.getByRole("button", { name: "Согласен, начать запись" }).click();
@@ -122,12 +121,12 @@ test("card sections: speech is written at once and corrected in place; doses pro
   // works in the other sections too
   for (const s of [/Схема ухода/, /Активы/, /Питание/, /Витамины/, /Рекомендованные/, /План процедур/, /Заключение/]) {
     await nav.getByRole("button", { name: s }).click();
-    await expect(page.getByText("Нажмите микрофон в любом поле")).toBeVisible();
+    await expect(page.getByText(/Нажмите «Надиктовать» или микрофон/)).toBeVisible();
   }
   // cover and personal data are excluded
   await nav.getByRole("button", { name: /Личные данные/ }).click();
-  await expect(page.getByText("Нажмите микрофон в любом поле")).toHaveCount(0);
-  await page.getByRole("button", { name: "Надиктовать" }).first().click();
+  await expect(page.getByText(/Нажмите «Надиктовать» или микрофон/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Надиктовать", exact: true }).first().click();
   await say(page, "пыльца");
   await page.getByRole("button", { name: "Остановить запись" }).click();
   await expect(page.getByText("Расшифровка — проверьте")).toBeVisible();

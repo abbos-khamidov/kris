@@ -33,7 +33,7 @@ test("anonymous visitors cannot read or write any data (RLS + revoked grants)", 
 test("real Supabase: login, brand images, patient, card, approve, download, isolation of private files", async ({ page, request }) => {
   await page.goto("/login");
   await ready(page);
-  await page.getByLabel("Логин или email").fill(EMAIL);
+  await page.getByLabel("Логин").fill(EMAIL);
   await page.getByLabel("Пароль").fill(PASSWORD);
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL("/", { timeout: 30_000 });
@@ -64,8 +64,7 @@ test("real Supabase: login, brand images, patient, card, approve, download, isol
   await expect(page.locator('canvas[aria-label="Страница 1"]')).toBeVisible({ timeout: 90_000 });
 
   await page.getByRole("navigation", { name: "Разделы карты" }).getByRole("button", { name: /Состояние кожи/ }).click();
-  await page.getByRole("button", { name: "Добавить блок" }).click();
-  await page.getByRole("menuitem", { name: "Абзац" }).click();
+  await page.getByRole("button", { name: "Написать текст" }).first().click();
   await page.getByLabel(/Состояние кожи, блок 1/).fill("Облачная проверка: тестовый текст без назначений.");
   await expect(page.getByText("Сохранено")).toBeVisible({ timeout: 20_000 });
 

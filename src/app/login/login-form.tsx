@@ -20,8 +20,8 @@ export function LoginForm({ mode }: { mode: "login" | "setup" }) {
         </div>
       )}
       <div className="space-y-1.5">
-        <Label htmlFor="email">{mode === "setup" ? "Email" : "Логин или email"}</Label>
-        <Input id="email" name="email" type={mode === "setup" ? "email" : "text"} autoComplete="username" autoCapitalize="none" required />
+        <Label htmlFor="email">{mode === "setup" ? "Email" : "Логин"}</Label>
+        <Input id="email" name="email" type={mode === "setup" ? "email" : "text"} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="password">Пароль</Label>

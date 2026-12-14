@@ -52,8 +52,7 @@ test("check text: only on click, accept and reject, dose kept, error shown, thre
   await ready(page);
 
   await page.getByRole("navigation", { name: "Разделы карты" }).getByRole("button", { name: /Состояние кожи/ }).click();
-  await page.getByRole("button", { name: "Добавить блок" }).click();
-  await page.getByRole("menuitem", { name: "Абзац" }).click();
+  await page.getByRole("button", { name: "Написать текст" }).first().click();
   const field = page.getByLabel(/Состояние кожи, блок 1/);
   const original = "Корректоровой наносить крэм 2 раза в день";
   await field.pressSequentially(original, { delay: 5 });

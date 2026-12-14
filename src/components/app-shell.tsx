@@ -118,6 +118,8 @@ export function AppShell({ children, email, demo }: { children: React.ReactNode;
           <Link href="/" className="flex min-h-11 items-center font-serif text-lg tracking-[0.16em] text-primary">
             KRIS SKIN
           </Link>
+          <div className="flex items-center gap-1">
+          <SunGift className="ring-0" />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
               aria-label="Открыть меню"
@@ -141,6 +143,7 @@ export function AppShell({ children, email, demo }: { children: React.ReactNode;
               </div>
             </SheetContent>
           </Sheet>
+          </div>
         </header>
 
         <main className={bleed ? "w-full flex-1" : "mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 lg:px-8 lg:py-8 lg:pb-8"}>{children}</main>

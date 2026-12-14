@@ -14,6 +14,10 @@ const MESSAGES = [
   "Здесь автоматизировано почти всё. Кроме того, как сильно я по тебе скучаю.",
   "Ты занимаешься красотой людей, а сама даже не представляешь, насколько красива.",
   "Некоторые проекты создаются ради денег. Этот создавался ради твоей улыбки.",
+  "Каждая карта, которую ты сделала, — это чья-то уверенность в себе. Ты волшебница.",
+  "Не торопись. Выдохни, выпей чаю — карты подождут, а я горжусь тобой уже сейчас.",
+  "Ты светишь даже в самый пасмурный день. Поэтому и солнышко.",
+  "Пусть сегодня всё получается легко, а вечером будет время просто отдохнуть.",
 ];
 
 const KEY = "kris.gift.last";
@@ -87,6 +91,14 @@ export function SunGift({ className }: { className?: string }) {
           <p className="mt-6 text-[11px] italic tracking-wide text-muted-foreground">
             С любовью, от твоего узбека, который похож на казаха
           </p>
+          <div className="mt-6 flex justify-center gap-2">
+            <button type="button" onClick={() => setIndex(nextIndex())} className="min-h-11 rounded-md px-4 text-sm text-primary ring-1 ring-primary/25 hover:bg-primary/10">
+              Ещё ☀︎
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-md bg-primary px-5 text-sm text-primary-foreground hover:bg-primary/90">
+              Закрыть
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
     </>

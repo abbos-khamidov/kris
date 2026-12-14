@@ -64,8 +64,7 @@ test("full flow: brand images, patient, card, preview, approve, download, new ve
 
   // edit "Состояние кожи": add a paragraph with text -> autosaved, confirmed by the server
   await page.getByRole("navigation", { name: "Разделы карты" }).getByRole("button", { name: /Состояние кожи/ }).click();
-  await page.getByRole("button", { name: "Добавить блок" }).click();
-  await page.getByRole("menuitem", { name: "Абзац" }).click();
+  await page.getByRole("button", { name: "Написать текст" }).first().click();
   await page.getByLabel(/Состояние кожи, блок 1/).fill("Тестовое заключение о коже без медицинских назначений.");
   await expect(page.getByText("Сохранено")).toBeVisible({ timeout: 15_000 });
 

@@ -38,6 +38,10 @@ interface Props {
   format?: boolean;
   /** false for names, brands and dosages: they must not be "corrected". */
   proofread?: boolean;
+  /** Focus the field when it appears (a block that was just added). */
+  autoFocus?: boolean;
+  /** Start dictation as soon as the field appears («Надиктовать» button). */
+  autoMic?: boolean;
 }
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -56,7 +60,7 @@ const hasAiConsent = () => {
  *  - smart mode (card sections, ADR-019): each phrase is written into the field immediately and its
  *    spelling/punctuation is then corrected in place. Nothing existing is deleted; every phrase can be undone.
  */
-export function VoiceInput({ value, onChange, multiline = true, rows = 4, placeholder, id, disabled, className, format, proofread = true, ...rest }: Props) {
+export function VoiceInput({ value, onChange, multiline = true, rows = 4, placeholder, id, disabled, className, format, proofread = true, autoFocus, autoMic, ...rest }: Props) {
   const smart = useSmartVoice();
   const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const sessionRef = useRef<SpeechSession | null>(null);
@@ -190,6 +194,18 @@ export function VoiceInput({ value, onChange, multiline = true, rows = 4, placeh
     begin();
   };
 
+  // A block that was just added: put the caret in it (and start dictation when asked), once.
+  const autoDone = useRef(false);
+  useEffect(() => {
+    if (autoDone.current || (!autoFocus && !autoMic)) return;
+    autoDone.current = true;
+    const el = fieldRef.current;
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (autoMic) onMic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const apply = (mode: InsertMode) => {
     const res = insertDictation(value, transcript, mode, selRange.start, selRange.end, multiline);
     if (res.value === value) {
@@ -260,7 +276,7 @@ export function VoiceInput({ value, onChange, multiline = true, rows = 4, placeh
           placeholder={placeholder}
           disabled={disabled}
           {...(multiline ? { rows } : {})}
-          className={cn("pr-12 sm:pr-11", multiline && "min-h-20 resize-y", phase === "recording" && "border-destructive ring-3 ring-destructive/20")}
+          className={cn("pr-12 sm:pr-11", multiline ? "field-sizing-content min-h-24 max-h-[65dvh] resize-y text-base leading-relaxed sm:text-sm" : "h-11 sm:h-9", phase === "recording" && "border-destructive ring-3 ring-destructive/20")}
           aria-label={rest["aria-label"]}
         />
         <button
@@ -273,7 +289,8 @@ export function VoiceInput({ value, onChange, multiline = true, rows = 4, placeh
           aria-pressed={phase === "recording"}
           title={supported ? "Голосовой ввод" : "Голосовой ввод недоступен в этом браузере"}
           className={cn(
-            "absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-md transition-colors sm:right-1.5 sm:top-1.5 sm:size-8",
+            "absolute right-0.5 grid place-items-center rounded-md transition-colors",
+            multiline ? "top-0.5 size-11 sm:right-1.5 sm:top-1.5 sm:size-8" : "top-1/2 size-10 -translate-y-1/2 sm:size-8",
             phase === "recording"
               ? "bg-destructive text-white"
               : !supported

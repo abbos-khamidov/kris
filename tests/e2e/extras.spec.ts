@@ -15,6 +15,10 @@ const MESSAGES = [
   "Здесь автоматизировано почти всё. Кроме того, как сильно я по тебе скучаю.",
   "Ты занимаешься красотой людей, а сама даже не представляешь, насколько красива.",
   "Некоторые проекты создаются ради денег. Этот создавался ради твоей улыбки.",
+  "Каждая карта, которую ты сделала, — это чья-то уверенность в себе. Ты волшебница.",
+  "Не торопись. Выдохни, выпей чаю — карты подождут, а я горжусь тобой уже сейчас.",
+  "Ты светишь даже в самый пасмурный день. Поэтому и солнышко.",
+  "Пусть сегодня всё получается легко, а вечером будет время просто отдохнуть.",
 ];
 
 test("sun gift: opens only on click, random message, never the same twice in a row, not in the PDF app nav text", async ({ page }) => {
@@ -47,25 +51,31 @@ test("sun gift: opens only on click, random message, never the same twice in a r
   expect(new Set(seen).size).toBeGreaterThan(3);
 });
 
-test("sun gift is reachable from the phone menu", async ({ browser }) => {
+test("sun gift: on the login page and in the phone header, closes with the «Закрыть» button", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await page.goto("/login");
   await ready(page);
-  await page.getByLabel("Логин или email").fill("owner@example.test");
+  await expect(page.getByText("Платформа для работы с картами пациентов")).toBeVisible();
+  await page.getByRole("button", { name: "Солнце" }).click();
+  await expect(page.getByRole("dialog").getByText("Для моего солнышка")).toBeVisible();
+  await page.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByLabel("Логин").fill("owner@example.test");
   await page.getByLabel("Пароль").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL("/");
-  await page.getByRole("button", { name: "Открыть меню" }).click();
-  await page.getByRole("button", { name: "Солнце" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Солнце" }).click();
   await expect(page.getByRole("dialog").getByText("Для моего солнышка")).toBeVisible();
+  await page.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await ctx.close();
 });
 
 test("archive: patients and cards can be archived and restored", async ({ page }) => {
   await page.goto("/login");
   await ready(page);
-  await page.getByLabel("Логин или email").fill("owner@example.test");
+  await page.getByLabel("Логин").fill("owner@example.test");
   await page.getByLabel("Пароль").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL("/");

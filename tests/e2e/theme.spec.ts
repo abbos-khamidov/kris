@@ -10,7 +10,7 @@ const primary = (page: Page) => page.evaluate(() => getComputedStyle(document.do
 async function login(page: Page) {
   await page.goto("/login");
   await ready(page);
-  await page.getByLabel("Логин или email").fill("owner@example.test");
+  await page.getByLabel("Логин").fill("owner@example.test");
   await page.getByLabel("Пароль").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL("/");
